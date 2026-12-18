@@ -142,45 +142,12 @@ sudo systemctl restart mariadb
 ss -ltn | grep 3306
 ```
 The output must show only `127.0.0.1:3306`. If other applications on the host use this MariaDB over the network, ask whoever runs them first.
-### MariaDB 11.5 and later (Debian 13, Raspberry Pi OS Trixie)
-Check the installed version first:
-```
-mariadb --version
-```
-From MariaDB 11.5 on, `utf8mb3` and `utf8mb4` default to the `uca1400_ai_ci` collations instead of `general_ci`. GT expects `general_ci` throughout. **Up to and including GT 0.37.3** the first start on such a server stops in Flyway with:
-```
-Failed to execute script V0_36_3__gt_import_platform_calendar_index_scope_and_rule_sets.sql
-Illegal mix of collations (utf8mb3_uca1400_ai_ci,IMPLICIT) and (utf8mb3_general_ci,IMPLICIT) for operation '='
-```
-To prevent this, add the following line to the `[mysqld]` section of `/etc/mysql/my.cnf` **before GT is started for the first time** (create the section at the end of the file if it does not exist yet):
-```
-[mysqld]
-loose-character_set_collations=utf8mb3=utf8mb3_general_ci,utf8mb4=utf8mb4_general_ci
-```
-The `loose-` prefix matters: MariaDB before 11.2 does not know this variable and would otherwise refuse to start. Restart MariaDB and check the setting:
-```
-sudo systemctl restart mariadb
-sudo mariadb -e "SELECT VERSION(), @@global.character_set_collations"
-```
-The second column must show the two `general_ci` mappings.
-
-Later GT releases set this mapping themselves on each of their database connections, so the line is then no longer required; leaving it in `my.cnf` does no harm.
-
-**If the first start has already failed with the error above**, the database cannot be repaired, because the tables created so far already carry the wrong collation. Add the line as described, restart MariaDB, then drop the database and create it again as shown in the next section (the grant remains in place):
-```
-sudo mariadb -e "DROP DATABASE grafioschtrader; CREATE DATABASE grafioschtrader CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci"
-```
-After GT has started successfully, the following query must return no rows:
-```
-SELECT table_name, column_name, collation_name FROM information_schema.columns
- WHERE table_schema = 'grafioschtrader' AND collation_name LIKE '%uca1400%';
-```
 ### Create database for grafioschtrader
 Create a database for grafioschtrader as follows. The password 'YOUR_DB_PASSWORD' should match the property **spring.datasource.username** in **application.properties**.
 ```
 mysql -u root -p -e "CREATE DATABASE grafioschtrader CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci; GRANT ALL PRIVILEGES ON grafioschtrader.* TO grafioschtrader@localhost IDENTIFIED BY 'YOUR_DB_PASSWORD'"
 ```
-Always name the character set and collation explicitly. On MariaDB 11.5 and later the database would otherwise receive a `uca1400_ai_ci` default (see the section above).
+Always name the character set and collation explicitly. On MariaDB 11.5 and later, as shipped with Debian 13 and Raspberry Pi OS Trixie, the database would otherwise receive a `uca1400_ai_ci` default, while GT expects `general_ci`. No further MariaDB setting is needed for this.
 #### Optimize MariaDB
 Set GT's MariaDB values for your RAM in `/etc/mysql/mariadb.conf.d/60-grafioschtrader.cnf` as described in [MariaDB and Java heap by RAM](Installation-on-Raspberry-Pi-4-or-5#mariadb-and-java-heap-by-ram); the Linux installer writes the same file.
 

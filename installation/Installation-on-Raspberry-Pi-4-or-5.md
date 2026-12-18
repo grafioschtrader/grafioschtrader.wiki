@@ -86,6 +86,4 @@ sudo mariadb -e "SELECT @@innodb_buffer_pool_size, @@tmp_table_size, @@max_heap_
 ```
 The sizes are shown in bytes, for example `2147483648` for `2G` and `268435456` for `256M`.
 
-On MariaDB 11.5 and later (Raspberry Pi OS Trixie ships 11.8) GT up to and including 0.37.3 additionally needs the line `loose-character_set_collations=utf8mb3=utf8mb3_general_ci,utf8mb4=utf8mb4_general_ci` in the `[mysqld]` section, see [MariaDB 11.5 and later](Installation-on-Debian-12-to-13-and-Ubuntu-based-Linux#mariadb-115-and-later-debian-13-raspberry-pi-os-trixie).
-
 An existing installation holds different settings: one made manually from an earlier version of this page has its lines, including `query_cache_size`, in `/etc/mysql/my.cnf`, and one made by an earlier Linux installer has only `innodb_buffer_pool_size` in `60-grafioschtrader.cnf`. Write the four values of your RAM row into `60-grafioschtrader.cnf`, remove GT's former lines from `my.cnf` so that each value is set in one place only, and restart MariaDB as shown.
