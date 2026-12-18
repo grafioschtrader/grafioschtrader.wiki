@@ -25,7 +25,7 @@ For GT to deploy and run at all, the following software packages may still need 
 + Git
 + Java JDK 25
 + MariaDB 10.6+
-+ Node.js 24 LTS (>=24.15.0, <25), including npm; see [Install npm](#install-npm) for other Angular-compatible versions.
++ Node.js 26 LTS, including npm; see [Install npm](#install-npm) for other Angular-compatible versions.
 + HTTP Server (Apache HTTP Server or nginx)
 
 ## Install Git
@@ -54,21 +54,47 @@ On Debian 12 the package will probably also install and activate Java 17. The ma
 
 npm is the package manager for the **frontend**; it is included in the NodeSource `nodejs` package. Angular CLI builds the frontend.
 
-For Angular 22, use the latest **Node.js 24 LTS** release, at least **24.15.0**. As of 2026-10-04, the latest Node.js 24 release is [24.21.0](https://nodejs.org/en/blog/release/v24.21.0). The [Angular compatibility table](https://angular.dev/reference/versions) lists `^22.22.3 || ^24.15.0 || ^26.0.0`; this guide recommends the Node.js 24 LTS branch for new installations. An existing Node.js 22 installation at version 22.22.3 or later in that branch also meets these requirements.
+For Angular 22, use the latest **Node.js 26 LTS** release. Node.js 26 has been the active LTS line since 2026-10-28 and receives security updates until 2029-04-30. The [Angular compatibility table](https://angular.dev/reference/versions) lists `^22.22.3 || ^24.15.0 || ^26.0.0`, so an existing installation of one of the older lines can stay in place as long as it meets that minimum:
 
-The standard Debian and Ubuntu repositories may provide older Node.js versions. Configure the [NodeSource](https://github.com/nodesource/distributions) 24.x repository and install Node.js through APT. This procedure supports `amd64` and `arm64`, including the Radxa ROCK 4C+ and Raspberry Pi with a 64-bit operating system. The current NodeSource 24 setup script does not support `armhf` (32-bit ARM).
+| Node.js line | Minimum for GT | Security updates until |
+|---|---|---|
+| 26 LTS (recommended) | 26.0.0 | 2029-04-30 |
+| 24 LTS | 24.15.0 | 2028-04-30 |
+| 22 LTS | 22.22.3 | 2027-04-30 |
+
+### Why not the package of the distribution
+A plain `sudo apt install nodejs npm` without an additional package source installs the version of the distribution. As of 2026-12-18, **each of them is too old for Angular 22**:
+
+| System | `nodejs` from the distribution | Usable for GT |
+|---|---|---|
+| Debian 12 | 18.20.4 | no |
+| Debian 13 | 20.19.2 | no |
+| Ubuntu 22.04 | 12.22.9 | no |
+| Ubuntu 24.04 | 18.19.1 | no |
+| Ubuntu 26.04 | 22.22.1 | no, 22.22.3 is required |
+
+The following command shows what APT would install on your system, without installing anything. Look at the line `Candidate:`.
+
+```sh
+apt-cache policy nodejs
+```
+
+### Install Node.js from NodeSource
+Configure the [NodeSource](https://github.com/nodesource/distributions) 26.x repository and install Node.js through APT. This procedure supports `amd64` and `arm64`, including the Radxa ROCK 4C+ and Raspberry Pi with a 64-bit operating system. The NodeSource 26 setup script does not support `armhf` (32-bit ARM).
 
 ```sh
 sudo apt-get update
 sudo apt-get install -y ca-certificates curl
-curl -fsSL https://deb.nodesource.com/setup_24.x -o nodesource_setup_24.sh && \
-  sudo bash nodesource_setup_24.sh
+curl -fsSL https://deb.nodesource.com/setup_26.x -o nodesource_setup_26.sh && \
+  sudo bash nodesource_setup_26.sh
 sudo apt-get install -y nodejs
 node --version
 npm --version
 ```
 
-Check that `node --version` reports **v24.15.0 or newer within v24.x** before continuing. Node.js updates are subsequently installed through APT. A separate `apt install npm` is not needed.
+Check that `node --version` reports **v26.x** before continuing. Updates within Node.js 26 are subsequently installed through APT. Do not run a separate `apt install npm`: npm is already included in the NodeSource package.
+
+The same commands move an existing NodeSource installation of Node.js 22 or 24 to 26. Node.js is replaced for the whole system, so check first whether other applications on the host depend on the older version.
 
 The GT shell scripts call `ng` directly, so install the global CLI for **Angular 22**:
 
