@@ -143,7 +143,7 @@ ss -ltn | grep 3306
 ```
 The output must show only `127.0.0.1:3306`. If other applications on the host use this MariaDB over the network, ask whoever runs them first.
 ### Create database for grafioschtrader
-Create a database for grafioschtrader as follows. The password 'YOUR_DB_PASSWORD' should match the property **spring.datasource.username** in **application.properties**.
+Create a database for grafioschtrader as follows. The password 'YOUR_DB_PASSWORD' should match the property **spring.datasource.password** in **application.properties**.
 ```
 mysql -u root -p -e "CREATE DATABASE grafioschtrader CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci; GRANT ALL PRIVILEGES ON grafioschtrader.* TO grafioschtrader@localhost IDENTIFIED BY 'YOUR_DB_PASSWORD'"
 ```
