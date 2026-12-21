@@ -139,12 +139,15 @@ log 'KO rejected by DuckDNS'
 exit 1
 ```
 
-Make the script executable only by `grafioschtrader` and exit back to your administrative shell:
+Make the script executable only by `grafioschtrader`, run it once and check the log:
 
 ```bash
 chmod 700 ~/duckdns/duck.sh
-exit
+~/duckdns/duck.sh
+tail -n 1 ~/duckdns/duck.log
 ```
+
+The log must end with `OK (ipv6)` (or `OK (ipv4)` / `OK (both)`). `KO rejected by DuckDNS` means the subdomain or token does not match. *(If you selected `family=both`, `dig` must be installed first: `sudo apt install -y bind9-dnsutils`.)*
 
 ### Why the script works this way
 - **No hard-coded interface name:** It finds the active default-route interface (`eth0`, `end0`, `wlan0`, …) automatically.
@@ -153,15 +156,35 @@ exit
 - **Correct dual-stack (`family=both`):** According to the DuckDNS API specification, passing `ipv6=` disables automatic `ip` detection. Therefore `family=both` resolves the public IPv4 explicitly with `dig` (package `bind9-dnsutils`) and sends both `ip=` and `ipv6=`.
 - **IPv4 transport (`curl -4`):** `www.duckdns.org` itself only resolves to IPv4 addresses; the host's IPv6 address is sent inside the `ipv6=` query parameter.
 
-## 5. Run every 5 minutes with a systemd timer
+## 5. Run automatically every 5 minutes
 
-Install `bind9-dnsutils` (provides `dig`, needed for verification and for `family=both`):
+Choose **either** `cron` (simplest) **or** a `systemd` timer (no `cron` required, same mechanism as the [Linux installer](Installation-with-the-Linux-installer)). Do not enable both.
+
+### Option A: `cron` (simplest)
+
+While still logged in as `grafioschtrader`, open the crontab:
 
 ```bash
-sudo apt install -y bind9-dnsutils
+crontab -e
 ```
 
-Create `/etc/systemd/system/grafioschtrader-duckdns.service`:
+Add the following line at the bottom, save and exit:
+
+```cron
+*/5 * * * * /home/grafioschtrader/duckdns/duck.sh
+```
+
+Then return to your administrative shell:
+
+```bash
+exit
+```
+
+*(If `crontab: command not found` appears, install `cron` first as an administrative user with `sudo apt install -y cron`.)*
+
+### Option B: `systemd` timer (alternative, no `cron` required)
+
+Return to your administrative shell (`exit`), then create `/etc/systemd/system/grafioschtrader-duckdns.service`:
 
 ```bash
 sudo tee /etc/systemd/system/grafioschtrader-duckdns.service > /dev/null <<'EOF'
@@ -195,26 +218,23 @@ WantedBy=timers.target
 EOF
 ```
 
-Reload `systemd`, run the updater once right now, and verify the log:
+Reload `systemd`, test the service once and enable the timer:
 
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl start grafioschtrader-duckdns.service
 sudo tail -n 1 /home/grafioschtrader/duckdns/duck.log
-```
-
-The log must end with `OK (ipv6)` (or `OK (ipv4)` / `OK (both)`). `KO rejected by DuckDNS` means the subdomain or token does not match.
-
-Enable the timer so updates continue automatically after every reboot:
-
-```bash
 sudo systemctl enable --now grafioschtrader-duckdns.timer
 systemctl list-timers grafioschtrader-duckdns.timer
 ```
 
-*(If you prefer `cron` instead of `systemd`, add `*/5 * * * * /home/grafioschtrader/duckdns/duck.sh` to the `grafioschtrader` user's `crontab -e`.)*
-
 ## 6. Verify the DNS records
+
+Install `bind9-dnsutils` if `dig` is not yet installed:
+
+```bash
+sudo apt install -y bind9-dnsutils
+```
 
 Check both record types separately with `dig` (do not rely on `ping`, which hides whether IPv4 or IPv6 answered):
 
