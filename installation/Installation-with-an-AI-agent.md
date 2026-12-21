@@ -294,7 +294,7 @@ GT always stays reachable at its local address, over plain HTTP:
 | Without a domain | only the local server block | only one site, with the local address as `ServerName` |
 
 #### DuckDNS
-Only when step 2 calls for it. Follow [DuckDNS](Installation-on-Debian-12-to-13-and-Ubuntu-based-Linux#duckdns), once the user
+Only when step 2 calls for it. Follow [Dynamic DNS with DuckDNS](Dynamic-DNS-with-DuckDNS), once the user
 `grafioschtrader` exists and **before requesting a certificate**. Set `family` to the answer from step 2. Instead of
 the `nano` step there, write the token without showing it:
 ```bash
@@ -302,7 +302,7 @@ sudo sed -n 's/^DUCKDNS_TOKEN=//p' /root/gt-secrets |
   sudo -u grafioschtrader tee /home/grafioschtrader/duckdns/token >/dev/null
 ```
 When you replace a script from `install.jsp`, remove its `crontab` line first, as agreed with the user. With
-`family=ipv6`, an old A record stays on duckdns.org; the user deletes it there.
+`family=ipv6`, clear any existing A record with the `clear=true` step on that page before starting the updater.
 
 #### Easy to get wrong
 - **All three `ENC(...)` values must be replaced:** `spring.datasource.password`, `spring.mail.password` and

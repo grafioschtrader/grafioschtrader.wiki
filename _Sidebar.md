@@ -8,6 +8,7 @@
 - [Raspberry Pi 4 / 5](Installation-on-Raspberry-Pi-4-or-5)
 - [Other single board computers](Installation-on-single-board-computer)
 - [Java](Install-Java) · [Maven](Installing-the-Latest-Release-of-Apache-Maven)
+- [Dynamic DNS (DuckDNS)](Dynamic-DNS-with-DuckDNS)
 - [Apache2](Install-and-Configure-Apache2) · [nginx](Install-and-Configure-nginx)
 
 **Development**

@@ -157,7 +157,8 @@ You can use either **Apache2** or **nginx** as HTTP server. Choose one of the fo
 - [Install and Configure nginx](Install-and-Configure-nginx)
 
 ### Domain Name for your HTTP Server
-A domain name and TLS certificate is needed if you want to access GT outside a local network. If you don't have one, a recommend a free dynamic DNS provider. I used [Duck DNS](//www.duckdns.org/) on a Raspberry PI 4 with [Let's Encrypt](https://letsencrypt.org/) and it works as expected.
+A domain name and TLS certificate are needed if you want to access GT outside a local network. If you operate GT at home on a changing IP address, set up a free dynamic DNS provider such as [DuckDNS](https://www.duckdns.org/) **before** requesting a [Let's Encrypt](https://letsencrypt.org/) certificate:
+- [Dynamic DNS with DuckDNS](Dynamic-DNS-with-DuckDNS) — covers IPv6-only (DS-Lite / CGNAT / multiple hosts behind NAT), IPv4 (NAT) and dual-stack setups, including a ready-to-use updater script and systemd timer.
 
 ## Create frontend and backend
 The installation can be done manually or with [scripts](//github.com/grafioschtrader/grafioschtrader/tree/master/util/shellscripts), in both ways you need to be aware of the directory structure.
@@ -294,96 +295,8 @@ sudo systemctl enable grafioschtrader
 ```
 
 ### If a dynamic DNS is used
-If you use a dynamic DNS with a corresponding provider, there are various aspects to consider. We can only give you a hint regarding DuckDNS here.
 #### DuckDNS
-Only one client may update a domain. If your router or another client already does it, skip this section. Which update you need depends on the addresses that are reachable from the internet:
-
-| Reachable | Update |
-|---|---|
-| IPv4 only | the `linux cron` script from [duckdns.org/install.jsp](https://www.duckdns.org/install.jsp), or the script below with `family=ipv4` |
-| IPv6 only (DS-Lite, CGNAT), or IPv4 and IPv6 | the script below with `family=ipv6` or `family=both`. The script from `install.jsp` sends no IPv6 address, so the domain gets no AAAA record |
-
-With `family=ipv6`, an A record left by an earlier update is not removed. Delete it on duckdns.org, otherwise clients and Let's Encrypt may try that address.
-
-The script publishes the stable global IPv6 address of the interface with the default route. It does not publish a temporary privacy address, which is often the first one that `ip addr` lists and changes about once a day. The token stays in its own protected file and never appears in a command line or log. Requests go over IPv4, because `www.duckdns.org` has no IPv6 address. As user **grafioschtrader**, create the directory and the token file:
-```
-mkdir -m 700 ~/duckdns
-install -m 600 /dev/null ~/duckdns/token
-nano ~/duckdns/token
-```
-Create `~/duckdns/duck.sh` with the following content, set `domains` to your subdomain without `.duckdns.org` and `family` to `ipv4`, `ipv6` or `both`, then run `chmod 700 ~/duckdns/duck.sh`:
-```bash
-#!/bin/bash
-set -uo pipefail
-umask 077
-dir=/home/grafioschtrader/duckdns domains=example family=ipv6
-log() {
-  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$dir/duck.log"
-  if (( $(wc -l < "$dir/duck.log") > 2000 )); then
-    tail -n 1000 "$dir/duck.log" > "$dir/duck.log.new" && mv -f "$dir/duck.log.new" "$dir/duck.log"
-  fi
-}
-token=$(< "$dir/token") || { log 'KO token file unreadable'; exit 2; }
-if [[ ! "$token" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
-  log 'KO token file invalid'
-  exit 2
-fi
-ipv6=''
-if [[ "$family" != ipv4 ]]; then
-  # A delegated prefix changes, so the stable global address is read again on every run.
-  interface=$(ip -6 route show default | awk '{for (i = 1; i < NF; i++) if ($i == "dev") {print $(i + 1); exit}}')
-  if [[ -n "$interface" ]]; then
-    ipv6=$(ip -6 addr show dev "$interface" scope global -temporary -deprecated |
-      awk '$1 == "inet6" && $2 !~ /^(f[cd]|fe[89ab])/ {sub(/\/.*/, "", $2); print $2; exit}')
-  fi
-  [[ "$ipv6" =~ ^[0-9a-f:]+$ ]] || { log 'KO no stable global IPv6 address'; exit 3; }
-fi
-config=$(mktemp "$dir/.curl.XXXXXX") || exit 2
-trap 'rm -f -- "$config"' EXIT
-printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip=&ipv6=%s"\n' "$domains" "$token" "$ipv6" \
-  > "$config"
-answer=$(curl -4 --proto '=https' --tlsv1.2 -fsS --connect-timeout 10 --max-time 30 -K "$config" \
-  2>/dev/null) || { log "KO curl exit $?"; exit 2; }
-if [[ "$answer" == OK ]]; then log OK; exit 0; fi
-log 'KO rejected by DuckDNS'
-exit 1
-```
-Run it every five minutes with a systemd timer, as the [Linux installer](Installation-with-the-Linux-installer) does. Create `/etc/systemd/system/grafioschtrader-duckdns.service`:
-```
-[Unit]
-Description=Grafioschtrader DuckDNS update
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-Type=oneshot
-User=grafioschtrader
-ExecStart=/home/grafioschtrader/duckdns/duck.sh
-```
-and `/etc/systemd/system/grafioschtrader-duckdns.timer`:
-```
-[Unit]
-Description=Grafioschtrader DuckDNS update every five minutes
-
-[Timer]
-OnCalendar=*:0/5
-RandomizedDelaySec=120
-OnBootSec=1min
-AccuracySec=1s
-
-[Install]
-WantedBy=timers.target
-```
-Update once and check the result. `duck.log` must end with `OK`, and the domain must show this host's addresses before you request a certificate:
-```
-sudo systemctl daemon-reload
-sudo systemctl start grafioschtrader-duckdns.service
-sudo tail -n 1 /home/grafioschtrader/duckdns/duck.log
-dig +short example.duckdns.org A
-dig +short example.duckdns.org AAAA
-sudo systemctl enable --now grafioschtrader-duckdns.timer
-```
-`KO rejected by DuckDNS` means a wrong token or subdomain. `dig` is in the package `bind9-dnsutils`.
+For home servers with a changing IP address — including IPv6-only (DS-Lite, CGNAT, or multiple servers behind one router), IPv4/NAT and dual-stack setups — follow the dedicated guide [Dynamic DNS with DuckDNS](Dynamic-DNS-with-DuckDNS). Complete it before requesting a Let's Encrypt certificate.
 
 ### Get a SSL certificate
 **HTTPS** is required outside a local network, since GT works with a token and does implements its own login process. The port **443** must be open in the **firewall** or **router** to install and operate well. [Let's Encrypt](https://letsencrypt.org/) provides you with a free TLS certificate if your domain does not have one.

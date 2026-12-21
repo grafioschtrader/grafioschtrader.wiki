@@ -36,6 +36,7 @@ way for systems the installer does not support:
 Single components, referenced from the walkthrough:
 [Java](Install-Java) ·
 [Apache Maven](Installing-the-Latest-Release-of-Apache-Maven) ·
+[Dynamic DNS (DuckDNS)](Dynamic-DNS-with-DuckDNS) ·
 [Apache2](Install-and-Configure-Apache2) ·
 [nginx](Install-and-Configure-nginx)
 
