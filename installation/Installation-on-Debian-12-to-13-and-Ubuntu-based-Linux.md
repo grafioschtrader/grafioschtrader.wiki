@@ -156,9 +156,10 @@ You can use either **Apache2** or **nginx** as HTTP server. Choose one of the fo
 - [Install and Configure Apache2](Install-and-Configure-Apache2)
 - [Install and Configure nginx](Install-and-Configure-nginx)
 
-### Domain Name for your HTTP Server
-A domain name and TLS certificate are needed if you want to access GT outside a local network. If you operate GT at home on a changing IP address, set up a free dynamic DNS provider such as [DuckDNS](https://www.duckdns.org/) **before** requesting a [Let's Encrypt](https://letsencrypt.org/) certificate:
-- [Dynamic DNS with DuckDNS](Dynamic-DNS-with-DuckDNS) — covers IPv6-only (DS-Lite / CGNAT / multiple hosts behind NAT), IPv4 (NAT) and dual-stack setups, including a ready-to-use updater script and systemd timer.
+### Domain name and TLS certificate
+If you want to access GT outside a local network, you need a domain name and a TLS certificate. **HTTPS** is required there, since GT implements its own login process and works with a token. The TCP ports **80** and **443** must be open in the **firewall** or **router**; Let's Encrypt uses port 80 to validate the domain. Proceed in this order:
+1. Only at home with a changing IP address: set up a free dynamic DNS provider as described in [Dynamic DNS with DuckDNS](Dynamic-DNS-with-DuckDNS). The guide covers IPv6-only (DS-Lite / CGNAT / multiple hosts behind NAT), IPv4 (NAT) and dual-stack setups, including a ready-to-use updater script and systemd timer.
+2. If your domain does not have a certificate yet, request a free one from [Let's Encrypt](https://letsencrypt.org/), for [Apache2](Install-and-Configure-Apache2#install-lets-encrypt-certbot-for-apache2) or for [nginx](Install-and-Configure-nginx#install-lets-encrypt-certbot-for-nginx).
 
 ## Create frontend and backend
 The installation can be done manually or with [scripts](//github.com/grafioschtrader/grafioschtrader/tree/master/util/shellscripts), in both ways you need to be aware of the directory structure.
@@ -293,14 +294,3 @@ Finally, use the enable command to ensure that the service starts whenever the s
 ```
 sudo systemctl enable grafioschtrader
 ```
-
-### If a dynamic DNS is used
-#### DuckDNS
-For home servers with a changing IP address — including IPv6-only (DS-Lite, CGNAT, or multiple servers behind one router), IPv4/NAT and dual-stack setups — follow the dedicated guide [Dynamic DNS with DuckDNS](Dynamic-DNS-with-DuckDNS). Complete it before requesting a Let's Encrypt certificate.
-
-### Get a SSL certificate
-**HTTPS** is required outside a local network, since GT works with a token and does implements its own login process. The port **443** must be open in the **firewall** or **router** to install and operate well. [Let's Encrypt](https://letsencrypt.org/) provides you with a free TLS certificate if your domain does not have one.
-
-For detailed Let's Encrypt installation instructions, see:
-- [Install and Configure Apache2](Install-and-Configure-Apache2#install-lets-encrypt-certbot-for-apache2)
-- [Install and Configure nginx](Install-and-Configure-nginx#install-lets-encrypt-certbot-for-nginx)
