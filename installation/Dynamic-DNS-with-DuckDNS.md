@@ -5,7 +5,7 @@ This page explains how to keep a dynamic domain name at [DuckDNS](https://www.du
 > - If you only access Grafioschtrader inside your local network, no domain is needed.
 > - Both the [Linux installer](Installation-with-the-Linux-installer) and the [Docker deployment](Grafioschtrader-with-Docker) can set up the DuckDNS updater for you automatically.
 
-**Only one updater per domain.** If your router or another client already updates the same DuckDNS subdomain, do not run a second updater on this host — two updaters will overwrite each other. Note that for **IPv6**, a router's built-in DDNS client usually publishes the *router's* own IPv6 address rather than this server's address, so each IPv6 host should run its own updater.
+**Only one updater per domain.** If your router or another client already updates the same DuckDNS subdomain, do not run a second updater on this host — two updaters will overwrite each other. Note that for **IPv6**, a router's built-in DDNS client usually publishes the *router's* own IPv6 address rather than this server's address, so each IPv6 host should run its own updater. In that case, remove the subdomain from the router's DDNS settings.
 
 ## IPv4 (NAT) vs. IPv6 — choose the right mode first
 
@@ -19,7 +19,7 @@ Choose the `family` setting that matches how **this server** is actually reachab
 
 | `family` | When to use | Multiple servers in the same LAN? | Router setup (TCP 80 & 443) |
 |---|---|---|---|
-| `ipv6` | Router set to IPv6, DS-Lite / CGNAT, or multiple servers behind one router | **Yes** — each host publishes its own global IPv6 | Allow incoming TCP 80/443 in the router's **IPv6 firewall** for **this host** (not the router) |
+| `ipv6` | No incoming public IPv4 (DS-Lite / CGNAT), or multiple servers behind one router | **Yes** — each host publishes its own global IPv6 | Allow incoming TCP 80/443 in the router's **IPv6 firewall** for **this host** (not the router) |
 | `ipv4` | Real incoming public IPv4 and only **one** web server behind NAT | **No** (only with a central reverse proxy) | Forward TCP 80/443 (**NAT port forwarding**) to this host's LAN IPv4 |
 | `both` | Real incoming public IPv4 **and** IPv6 both reaching **this same host** | **No** (limited by IPv4 NAT) | Configure **both** IPv4 port forwarding and the IPv6 firewall allowance |
 
@@ -36,11 +36,17 @@ Choose the `family` setting that matches how **this server** is actually reachab
 
 Complete this step **after** creating the `grafioschtrader` user and **before** requesting a Let's Encrypt certificate.
 
-Switch to the `grafioschtrader` user (or run as `grafioschtrader`), create `~/duckdns` and save only your token into `~/duckdns/token`:
+Only for **`family=both`**: install `dig` first, while you are still in your administrative shell. The script needs it to determine the public IPv4 address:
+
+```bash
+sudo apt install -y bind9-dnsutils
+```
+
+Switch to the `grafioschtrader` user, create `~/duckdns` and save only your token into `~/duckdns/token`:
 
 ```bash
 sudo -iu grafioschtrader
-mkdir -m 700 ~/duckdns
+install -d -m 700 ~/duckdns
 install -m 600 /dev/null ~/duckdns/token
 nano ~/duckdns/token
 ```
@@ -52,10 +58,11 @@ Paste your DuckDNS token on a single line, save and exit `nano`. Keeping the tok
 If you use **`family=ipv6`**, clear the IPv4 `A` record that DuckDNS created automatically (otherwise clients and Let's Encrypt may still try the unreachable or wrong IPv4 address). Replace `example` with your subdomain:
 
 ```bash
-curl -4 -fsS "https://www.duckdns.org/update?domains=example&token=$(tr -d '[:space:]' < ~/duckdns/token)&clear=true" && echo
+printf 'url = "https://www.duckdns.org/update?domains=example&token=%s&clear=true"\n' \
+  "$(tr -d '[:space:]' < ~/duckdns/token)" | curl -4 -fsS -K - && echo
 ```
 
-The command must print `OK`. Note that `clear=true` clears both `A` and `AAAA`; the next step sets the `AAAA` record right away. (Likewise, if you switch from IPv6 to `family=ipv4`, run `clear=true` once so no stale `AAAA` record remains.)
+The command must print `OK`. `curl` reads the URL from standard input (`-K -`), so the token does not appear in the process listing. Note that `clear=true` clears both `A` and `AAAA`; the script in step 4 sets the `AAAA` record again. (Likewise, if you switch from IPv6 to `family=ipv4`, run `clear=true` once so no stale `AAAA` record remains.)
 
 ## 4. Create `~/duckdns/duck.sh`
 
@@ -147,7 +154,7 @@ chmod 700 ~/duckdns/duck.sh
 tail -n 1 ~/duckdns/duck.log
 ```
 
-The log must end with `OK (ipv6)` (or `OK (ipv4)` / `OK (both)`). `KO rejected by DuckDNS` means the subdomain or token does not match. *(If you selected `family=both`, `dig` must be installed first: `sudo apt install -y bind9-dnsutils`.)*
+The log must end with `OK (ipv6)` (or `OK (ipv4)` / `OK (both)`). `KO rejected by DuckDNS` means the subdomain or token does not match. With `family=both`, `KO no public IPv4 address` usually means that `dig` is missing (see step 2).
 
 ### Why the script works this way
 - **No hard-coded interface name:** It finds the active default-route interface (`eth0`, `end0`, `wlan0`, …) automatically.
@@ -236,22 +243,24 @@ Install `bind9-dnsutils` if `dig` is not yet installed:
 sudo apt install -y bind9-dnsutils
 ```
 
-Check both record types separately with `dig` (do not rely on `ping`, which hides whether IPv4 or IPv6 answered):
+Check both record types separately with `dig` (do not rely on `ping`, which tests only one of the two). Ask a public DNS server such as `1.1.1.1` instead of your router, because the router may filter the answer (see below):
 
 ```bash
-dig +short example.duckdns.org A
-dig +short example.duckdns.org AAAA
+dig +short @1.1.1.1 example.duckdns.org A
+dig +short @1.1.1.1 example.duckdns.org AAAA
 ```
 
 Expected results:
 
-| `family` | `dig +short … A` | `dig +short … AAAA` |
+| `family` | `A` | `AAAA` |
 |---|---|---|
 | `ipv6` | *(empty)* | this host's stable global IPv6 address |
 | `ipv4` | your router's public IPv4 address | *(empty)* |
 | `both` | your router's public IPv4 address | this host's stable global IPv6 address |
 
-Compare the `AAAA` output with `ip -6 addr show scope global -temporary -deprecated` on the server.
+Compare the `AAAA` output with `ip -6 addr show scope global -temporary -deprecated` on the server. Only an address starting with `2` or `3` is public; one starting with `fc` or `fd` is valid in your local network only.
+
+**The domain works from outside but not at home?** Some routers suppress DNS answers that point to a device in their own home network (*DNS rebind protection*). On a FRITZ!Box, add the full name `example.duckdns.org` to the [host name exceptions](https://en.fritz.com/service/knowledge-base/dok/FRITZ-Box-7590/3565_The-FRITZ-Box-reports-Your-DNS-rebind-protection-rejected-your-query-for-reasons-of-security).
 
 ## 7. Open TCP ports 80 and 443 in your router
 
@@ -260,3 +269,9 @@ Before configuring [nginx](Install-and-Configure-nginx) or [Apache2](Install-and
 - **`family=ipv6`:** Add an **IPv6 firewall allowance** for TCP 80 and 443 pointing to **this server** (bound to the device / IPv6 interface identifier so it survives provider prefix changes). No IPv4 NAT rule is needed.
 - **`family=ipv4`:** Add an **IPv4 port forwarding (NAT)** rule for TCP 80 and 443 pointing to this server's local IPv4 address (for example `192.168.1.20`).
 - **`family=both`:** Configure both rules above, both targeting the same server.
+
+If a firewall such as `ufw` is active on the server itself (`sudo ufw status`), open the ports there as well. With the default `IPV6=yes` in `/etc/default/ufw`, the rule covers IPv4 and IPv6:
+
+```bash
+sudo ufw allow 80,443/tcp
+```
