@@ -152,14 +152,15 @@ Always name the character set and collation explicitly. On MariaDB 11.5 and late
 Set GT's MariaDB values for your RAM in `/etc/mysql/mariadb.conf.d/60-grafioschtrader.cnf` as described in [MariaDB and Java heap by RAM](Installation-on-Raspberry-Pi-4-or-5#mariadb-and-java-heap-by-ram); the Linux installer writes the same file.
 
 ## Install and configure HTTP Server
+### Domain name
+If you want to access GT outside a local network, you need a domain name and a TLS certificate. **HTTPS** is required there, since GT implements its own login process and works with a token. The TCP ports **80** and **443** must be open in the **firewall** or **router**; Let's Encrypt uses port 80 to validate the domain. The certificate is requested during the installation of the HTTP server below, so the domain name must already point to this computer.
+
+Only at home with a changing IP address: set up a free dynamic DNS provider as described in [Dynamic DNS with DuckDNS](Dynamic-DNS-with-DuckDNS). The guide covers IPv6-only (DS-Lite / CGNAT / multiple hosts behind NAT), IPv4 (NAT) and dual-stack setups, including a ready-to-use updater script and systemd timer.
+
+### Apache2 or nginx
 You can use either **Apache2** or **nginx** as HTTP server. Choose one of the following options:
 - [Install and Configure Apache2](Install-and-Configure-Apache2)
 - [Install and Configure nginx](Install-and-Configure-nginx)
-
-### Domain name and TLS certificate
-If you want to access GT outside a local network, you need a domain name and a TLS certificate. **HTTPS** is required there, since GT implements its own login process and works with a token. The TCP ports **80** and **443** must be open in the **firewall** or **router**; Let's Encrypt uses port 80 to validate the domain. Proceed in this order:
-1. Only at home with a changing IP address: set up a free dynamic DNS provider as described in [Dynamic DNS with DuckDNS](Dynamic-DNS-with-DuckDNS). The guide covers IPv6-only (DS-Lite / CGNAT / multiple hosts behind NAT), IPv4 (NAT) and dual-stack setups, including a ready-to-use updater script and systemd timer.
-2. If your domain does not have a certificate yet, request a free one from [Let's Encrypt](https://letsencrypt.org/), for [Apache2](Install-and-Configure-Apache2#install-lets-encrypt-certbot-for-apache2) or for [nginx](Install-and-Configure-nginx#install-lets-encrypt-certbot-for-nginx).
 
 ## Create frontend and backend
 The installation can be done manually or with [scripts](//github.com/grafioschtrader/grafioschtrader/tree/master/util/shellscripts), in both ways you need to be aware of the directory structure.
