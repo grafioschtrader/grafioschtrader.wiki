@@ -112,9 +112,11 @@ With the **local IP Address** you should see your created **index.html** in the 
 
 If calling up this website fails, the command ```apachectl configtest``` may be able to help.
 ### Routing of Angular deep links
+**With a new installation there is nothing to do here:** the virtual host above already contains the required block, and no `.htaccess` file is needed. This section explains the block and helps with an older installation.
+
 GT is an Angular application with client-side routing. When the browser requests a path such as `/grafioschtrader/login` or `/grafioschtrader/mainview/dashboard` directly, for example after a reload with CTRL-F5, no such file exists on the server. The `<Directory /var/www/example/grafioschtrader>` block of the virtual host above therefore answers every path that is not an existing file with `index.html`, and Angular then shows the requested page. Without it Apache responds with **404 Not Found**. nginx does the same with its `try_files` directive.
 
-The rule belongs into the virtual host and not into a `.htaccess` file in the **grafioschtrader** directory: that directory is replaced by every frontend update, the Apache configuration is not. Adjust both the directory and the path of **FallbackResource** if you use another base-href or place grafioschtrader directly in the **DocumentRoot**.
+The rule belongs into the virtual host and not into a `.htaccess` file in the **grafioschtrader** directory: this keeps the whole web server configuration in one place. Adjust both the directory and the path of **FallbackResource** if you use another base-href or place grafioschtrader directly in the **DocumentRoot**.
 
 If the **DocumentRoot** also hosts another application with rewrite rules of its own, such as the `.htaccess` file of WordPress, those rules apply to the **grafioschtrader** subdirectory as well and answer every deep link with the 404 page of that application before **FallbackResource** is reached. In that case add `RewriteEngine Off` to the `<Directory /var/www/example/grafioschtrader>` block; the redirect from HTTP to HTTPS of the virtual host is not affected by it.
 
